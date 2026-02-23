@@ -135,5 +135,7 @@ python scripts/render_log_sheet_md.py
 | 2026-02-22 | P16.21 | Streamlit Community Cloud deployment hardening + cloud mode | DONE | src/ui/workflow.py; scripts/33_local_ui.py; packages.txt; docs/deploy_streamlit_cloud.md; README.md; tests/test_ui_cloud.py | python -m pytest (288 passed) |  |  |
 | 2026-02-22 | P16.22 | Cross-device video playback reliability | DONE | src/ui/workflow.py; scripts/33_local_ui.py; tests/test_ui_video_compat.py | python -m pytest (305 passed) |  |  |
 | 2026-02-23 | P16.23 | Deploy sync + Build ID + Path sanitisation + Publish link | DONE | src/ui/build_info.py; scripts/33_local_ui.py; docs/deploy_streamlit_cloud.md; README.md; tests/test_build_info.py | python -m pytest (341 passed) | src/ui/build_info.py; scripts/33_local_ui.py; docs/deploy_streamlit_cloud.md; tests/test_build_info.py | python -m pytest |
+| 2026-02-23 | P16.24 | On-location strict 4-step UX + robust artefact discovery + 30-min forecast enforcement | IN_PROGRESS | src/ui/workflow.py; scripts/33_local_ui.py; tests/test_artefact_discovery.py | python -m pytest |  |  |
+| 2026-02-23 | P16.24 | On-location strict 4-step UX + robust artefact discovery + 30-min forecast enforcement | IN_PROGRESS | src/ui/workflow.py; scripts/33_local_ui.py; tests/test_artefact_discovery.py | python -m pytest |  |  |
 
 <!-- LOG_SHEET_TABLE_END -->

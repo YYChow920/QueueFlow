@@ -46,8 +46,12 @@ from ui.workflow import (
     delete_history_entry,
     detect_video_mime,
     discover_configs,
-    doctor_diagnostics,
+    discover_forecast_csv,
+    discover_metrics_csv,
     discover_preview_video,
+    discover_report,
+    doctor_diagnostics,
+    DiscoveredArtefact,
     filter_run_summaries,
     format_preview_download_meta,
     generate_forecast_projection,
@@ -56,6 +60,7 @@ from ui.workflow import (
     load_run_from_history,
     onboarding_checklist,
     open_folder_command,
+    output_dir_file_listing,
     output_hints,
     parse_forecast_table,
     persist_uploaded_video,
@@ -485,12 +490,13 @@ st.info(
 )
 
 st.subheader("On-location mode (phone video upload + auto run)")
-st.markdown("### Required 4-step operation")
-st.write("1. **Upload** a short video (2–5 min phone clip)")
-st.write("2. **Analyze** video viewership — headcount via YOLO detection + BoT-SORT/ByteTrack tracking (NOT the MOT17 evaluation dataset)")
-st.write("3. **Display** analyzed demo video with bounding boxes, IDs, and occupancy overlay")
-st.write("4. **Predict** future viewership — next 2 hours at 30-minute intervals")
-st.caption("ℹ️ MOT17 is an evaluation benchmark dataset. On-location counting uses the YOLO + tracker model on your uploaded clip.")
+st.markdown("""**Required 4-step operation:**
+1. **Step 1 — Upload** a short video (2–5 min phone clip)
+2. **Step 2 — Analyze** video viewership (headcount via YOLO + BoT-SORT/ByteTrack)
+3. **Step 3 — Display** analyzed demo video with bounding boxes, IDs, and overlay
+4. **Step 4 — Predict** future queue flow (4 rows: +30 / +60 / +90 / +120 min)
+""")
+st.caption("ℹ️ MOT17 is an evaluation benchmark dataset, NOT a model. On-location counting uses YOLO + tracker on your uploaded clip.")
 
 # ---------------------------------------------------------------------------
 # P16.14 — Video input mode: Upload file OR Local path
@@ -696,7 +702,7 @@ if st.button("Upload + Auto Process (Sanity→QC→Preview→RunAll)"):
             # --- P16.15: Store pipeline timing in session_state ------------
             st.session_state["pipeline_timing"] = _timer.summary()
 
-            # --- P16.11: Persist run results in session_state ---------------
+            # --- P16.11 + P16.24: Persist run results via robust discovery -
             outcome = cached_summarize_outcomes(str(runtime_cfg))
             # Resolve output_dir to absolute
             out_dir_text = outcome.get("output_dir", "")
@@ -711,22 +717,43 @@ if st.button("Upload + Auto Process (Sanity→QC→Preview→RunAll)"):
             else:
                 out_dir_abs_str = ""
 
-            # Discover preview
+            # P16.24: Use robust discovery helpers (fallback to outcome dict)
             if out_dir_abs_str:
+                _d_metrics = discover_metrics_csv(out_dir_abs_str, prefer_solutions=True)
+                _d_forecast = discover_forecast_csv(out_dir_abs_str)
+                _d_report = discover_report(out_dir_abs_str)
                 preview_result = discover_preview_video(Path(out_dir_abs_str), prefer_solutions=True)
                 manifest = cached_build_manifest(out_dir_abs_str)
             else:
+                _d_metrics = DiscoveredArtefact(path=None, reason="Output directory unknown.")
+                _d_forecast = DiscoveredArtefact(path=None, reason="Output directory unknown.")
+                _d_report = DiscoveredArtefact(path=None, reason="Output directory unknown.")
                 from ui.workflow import PreviewVideoResult
                 preview_result = PreviewVideoResult(path=None, reason="Output directory unknown.", mime="", filename="")
                 manifest = []
 
+            # Use discovered paths, fall back to outcome dict
+            _eff_metrics = str(_d_metrics.path) if _d_metrics.path else outcome.get("metrics_csv", "N/A")
+            _eff_forecast = str(_d_forecast.path) if _d_forecast.path else outcome.get("forecast_csv", "N/A")
+            _eff_report = str(_d_report.path) if _d_report.path else outcome.get("report_md", "N/A")
+
+            # P16.24: Show discovery diagnostics if artefacts missing
+            if not _d_metrics.path or not preview_result.path:
+                _files_in_dir = output_dir_file_listing(out_dir_abs_str) if out_dir_abs_str else []
+                if _files_in_dir:
+                    st.warning(
+                        f"Some expected outputs not found. Files in output dir: {', '.join(_files_in_dir[:15])}"
+                    )
+                if not _d_metrics.path:
+                    st.caption(f"Metrics: {_d_metrics.reason}")
+                if not preview_result.path:
+                    st.caption(f"Preview: {preview_result.reason}")
+
             # P16.13: Parse forecast table with config-derived bin_seconds
-            fc_csv_path = outcome.get("forecast_csv", "N/A")
             fc_rows: list[dict[str, str]] = []
             fc_summary: dict[str, str] = {}
-            if fc_csv_path and fc_csv_path != "N/A":
-                fc_rows = cached_parse_forecast_table(fc_csv_path)
-                # Try to read bin_seconds from runtime config
+            if _eff_forecast and _eff_forecast != "N/A":
+                fc_rows = cached_parse_forecast_table(_eff_forecast)
                 _cfg_bin_sec: int | None = None
                 try:
                     import yaml as _yaml
@@ -739,9 +766,9 @@ if st.button("Upload + Auto Process (Sanity→QC→Preview→RunAll)"):
                     pass
                 fc_summary = build_forecast_summary(fc_rows, step_seconds=_cfg_bin_sec)
 
-            # --- P16.18: Compute headcount summary + 30-min projection ---
+            # --- P16.18/P16.24: Compute headcount summary + 30-min projection ---
             _hc_summary = compute_headcount_summary(
-                outcome.get("metrics_csv") if outcome.get("metrics_csv") != "N/A" else None
+                _eff_metrics if _eff_metrics != "N/A" else None
             )
             _fc30_rows, _fc30_method = generate_forecast_projection(
                 _hc_summary,
@@ -759,10 +786,10 @@ if st.button("Upload + Auto Process (Sanity→QC→Preview→RunAll)"):
                 forecast_next=outcome["forecast_next"],
                 forecast_busy=outcome["forecast_busy"],
                 forecast_relief=outcome["forecast_relief"],
-                metrics_csv=outcome["metrics_csv"],
-                forecast_csv=outcome["forecast_csv"],
-                report_md=outcome["report_md"],
-                preview_mp4=outcome["preview_mp4"],
+                metrics_csv=_eff_metrics,
+                forecast_csv=_eff_forecast,
+                report_md=_eff_report,
+                preview_mp4=outcome.get("preview_mp4", "N/A"),
                 config_path=str(runtime_cfg),
                 run_id=run_id,
                 forecast_rows=fc_rows,

@@ -476,6 +476,10 @@ def create_runtime_config_from_template(
     raw["output_dir"] = output_dir_rel
     raw["save_preview_video"] = save_preview_video
 
+    # P16.24: Enforce 30-min forecast bins (4 x 30min = 2h) for on-location runs
+    raw["forecast_bin_seconds"] = 1800
+    raw.setdefault("forecast_horizon_seconds", 7200)
+
     runtime_dir = repo_root / "configs/runtime_uploads"
     runtime_dir.mkdir(parents=True, exist_ok=True)
     runtime_cfg = runtime_dir / f"on_location_{rid}.yaml"
@@ -2018,3 +2022,127 @@ def read_video_bytes_safe(path: str | Path) -> bytes | None:
         return Path(path).read_bytes()
     except Exception:
         return None
+
+
+# ---------------------------------------------------------------------------
+# P16.24 — Robust artefact discovery
+# ---------------------------------------------------------------------------
+
+
+@dataclass(frozen=True)
+class DiscoveredArtefact:
+    """Result of searching for a pipeline output file."""
+    path: Path | None
+    reason: str
+
+
+def discover_metrics_csv(
+    output_dir: Path | str,
+    *,
+    prefer_solutions: bool = True,
+) -> DiscoveredArtefact:
+    """Find the best metrics CSV in *output_dir*.
+
+    Preference order (when *prefer_solutions* is True):
+    1. ``metrics_solutions_*.csv`` (newest by mtime)
+    2. ``metrics_*.csv`` excluding ``binned_metrics_*`` (newest by mtime)
+
+    Returns a :class:`DiscoveredArtefact` with *path* or *reason*.
+    """
+    od = Path(output_dir).resolve()
+    if not od.exists():
+        return DiscoveredArtefact(path=None, reason=f"Output directory does not exist: {od}")
+
+    all_metrics = sorted(
+        (p for p in od.glob("metrics_*.csv") if p.is_file()),
+        key=lambda p: p.stat().st_mtime,
+        reverse=True,
+    )
+    # Exclude binned_ files that might accidentally match (they start with "binned_")
+    # Actually metrics_*.csv glob already excludes binned_ since "binned_metrics_" != "metrics_*"
+    # But be safe: filter by name prefix
+    all_metrics = [p for p in all_metrics if p.name.startswith("metrics_")]
+
+    if not all_metrics:
+        return DiscoveredArtefact(
+            path=None,
+            reason="No metrics_*.csv found in output directory. Pipeline may not have completed.",
+        )
+
+    if prefer_solutions:
+        solutions = [p for p in all_metrics if "solutions" in p.name.lower()]
+        if solutions:
+            return DiscoveredArtefact(path=solutions[0], reason="")
+
+    return DiscoveredArtefact(path=all_metrics[0], reason="")
+
+
+def discover_forecast_csv(output_dir: Path | str) -> DiscoveredArtefact:
+    """Find the best forecast CSV in *output_dir*.
+
+    Looks for ``forecast_*.csv`` (newest by mtime).
+    """
+    od = Path(output_dir).resolve()
+    if not od.exists():
+        return DiscoveredArtefact(path=None, reason=f"Output directory does not exist: {od}")
+
+    cands = sorted(
+        (p for p in od.glob("forecast_*.csv") if p.is_file()),
+        key=lambda p: p.stat().st_mtime,
+        reverse=True,
+    )
+    if not cands:
+        return DiscoveredArtefact(
+            path=None,
+            reason="No forecast_*.csv found. Short clips use rate-based projection instead.",
+        )
+    return DiscoveredArtefact(path=cands[0], reason="")
+
+
+def discover_report(output_dir: Path | str) -> DiscoveredArtefact:
+    """Find the best report markdown in *output_dir*."""
+    od = Path(output_dir).resolve()
+    if not od.exists():
+        return DiscoveredArtefact(path=None, reason=f"Output directory does not exist: {od}")
+
+    cands = sorted(
+        (p for p in od.glob("report_*.md") if p.is_file()),
+        key=lambda p: p.stat().st_mtime,
+        reverse=True,
+    )
+    if not cands:
+        return DiscoveredArtefact(
+            path=None,
+            reason="No report_*.md found.",
+        )
+    return DiscoveredArtefact(path=cands[0], reason="")
+
+
+def discover_recommendations(output_dir: Path | str) -> DiscoveredArtefact:
+    """Find the best recommendations file in *output_dir*."""
+    od = Path(output_dir).resolve()
+    if not od.exists():
+        return DiscoveredArtefact(path=None, reason=f"Output directory does not exist: {od}")
+
+    # Try JSON first, then CSV
+    for pattern in ("recommendations_*.json", "recommendations_*.csv"):
+        cands = sorted(
+            (p for p in od.glob(pattern) if p.is_file()),
+            key=lambda p: p.stat().st_mtime,
+            reverse=True,
+        )
+        if cands:
+            return DiscoveredArtefact(path=cands[0], reason="")
+
+    return DiscoveredArtefact(
+        path=None,
+        reason="No recommendations_*.json or recommendations_*.csv found.",
+    )
+
+
+def output_dir_file_listing(output_dir: Path | str) -> list[str]:
+    """Return a sorted list of filenames in *output_dir* for diagnostics."""
+    od = Path(output_dir).resolve()
+    if not od.exists():
+        return []
+    return sorted(p.name for p in od.iterdir() if p.is_file())

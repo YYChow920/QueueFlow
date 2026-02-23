@@ -1,0 +1,11 @@
+# QueueFlow — Streamlit Community Cloud dependencies
+# Mirror of queueflow/requirements.txt (kept in sync for Cloud deployment)
+opencv-python-headless>=4.8
+numpy>=1.24
+PyYAML>=6.0
+scipy>=1.10
+matplotlib>=3.7
+shapely>=2.0.0
+ultralytics>=8.0.0
+supervision>=0.18.0
+streamlit>=1.37.0
