@@ -1,0 +1,161 @@
+name: Release Assets
+
+on:
+  workflow_dispatch:
+    inputs:
+      tag:
+        description: "Release tag (use 'auto' for yyyyMMdd-HHmm)"
+        required: false
+        type: string
+        default: auto
+      draft:
+        description: "Create release as draft"
+        required: false
+        type: boolean
+        default: true
+      prerelease:
+        description: "Mark as prerelease"
+        required: false
+        type: boolean
+        default: false
+      include_docx:
+        description: "Include evaluation.docx (requires pandoc; best-effort)"
+        required: false
+        type: boolean
+        default: true
+      include_pdf:
+        description: "Include evaluation.pdf (best-effort; requires pandoc + TeX engine)"
+        required: false
+        type: boolean
+        default: false
+
+permissions:
+  contents: write
+
+jobs:
+  build-and-release:
+    runs-on: ubuntu-latest
+
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Setup Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.11"
+          cache: pip
+          cache-dependency-path: queueflow/requirements.txt
+
+      - name: Install dependencies
+        working-directory: queueflow
+        run: |
+          python -m pip install --upgrade pip
+          python -m pip install -r requirements.txt
+
+      - name: Build minimal public demo artefacts
+        working-directory: queueflow
+        run: |
+          python scripts/11_download_demo_clips.py --video_id voa_queue
+          python scripts/23_batch_run_manifest.py --manifest docs/batch_run_manifest_template.csv --continue-on-error --max-clips 1
+          python scripts/28_build_thesis_results_pack.py
+          python scripts/30_generate_evaluation_writeup.py
+
+      - name: Setup pandoc (for DOCX/PDF)
+        if: ${{ inputs.include_docx || inputs.include_pdf }}
+        uses: pandoc/actions/setup@v1
+
+      - name: Best-effort install TeX engine (PDF only)
+        if: ${{ inputs.include_pdf }}
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y texlive-xetex || echo "[CI] TeX engine install failed; PDF will be skipped if engine missing."
+
+      - name: Build appendix pack
+        working-directory: queueflow
+        run: |
+          DOCX_MODE=auto
+          PDF_MODE=auto
+
+          if [ "${{ inputs.include_docx }}" != "true" ]; then
+            DOCX_MODE=off
+          fi
+
+          if [ "${{ inputs.include_pdf }}" != "true" ]; then
+            PDF_MODE=off
+          fi
+
+          python scripts/31_build_appendix_pack.py --docx="$DOCX_MODE" --pdf="$PDF_MODE"
+
+      - name: Run tests
+        working-directory: queueflow
+        run: |
+          python -m pytest -q
+
+      - name: Prepare release assets (pick newest packs)
+        id: packs
+        working-directory: queueflow
+        run: |
+          python scripts/32_pick_latest_pack.py \
+            --out_dir data/processed/release_assets_tmp \
+            --copy-appendix-zip --appendix-zip-name appendix_pack.zip \
+            --make-results-zip --results-zip-name thesis_results.zip \
+            --copy-docx --copy-pdf \
+            --github-output "$GITHUB_OUTPUT"
+
+      - name: Determine tag
+        id: tag
+        run: |
+          TAG_INPUT="${{ inputs.tag }}"
+          if [ -z "$TAG_INPUT" ] || [ "$TAG_INPUT" = "auto" ]; then
+            TAG="appendix-$(date -u +%Y%m%d-%H%M)"
+          else
+            TAG="$TAG_INPUT"
+          fi
+
+          echo "tag=$TAG" >> "$GITHUB_OUTPUT"
+
+      - name: Create release (draft/prerelease)
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          TAG="${{ steps.tag.outputs.tag }}"
+
+          DRAFT_FLAG=""
+          if [ "${{ inputs.draft }}" = "true" ]; then
+            DRAFT_FLAG="--draft"
+          fi
+
+          PRERELEASE_FLAG=""
+          if [ "${{ inputs.prerelease }}" = "true" ]; then
+            PRERELEASE_FLAG="--prerelease"
+          fi
+
+          if gh release view "$TAG" >/dev/null 2>&1; then
+            echo "[CI] Release '$TAG' already exists; will upload/overwrite assets."
+          else
+            gh release create "$TAG" \
+              --title "QueueFlow Thesis Pack $TAG" \
+              --notes "Automated build" \
+              $DRAFT_FLAG $PRERELEASE_FLAG
+          fi
+
+      - name: Upload release assets
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          TAG="${{ steps.tag.outputs.tag }}"
+          APPENDIX_ZIP="${{ steps.packs.outputs.appendix_zip }}"
+          RESULTS_ZIP="${{ steps.packs.outputs.thesis_results_zip }}"
+
+          gh release upload "$TAG" "$APPENDIX_ZIP" "$RESULTS_ZIP" --clobber
+
+          DOCX="${{ steps.packs.outputs.evaluation_docx }}"
+          if [ -n "$DOCX" ] && [ -f "$DOCX" ]; then
+            gh release upload "$TAG" "$DOCX" --clobber
+          fi
+
+          PDF="${{ steps.packs.outputs.evaluation_pdf }}"
+          if [ -n "$PDF" ] && [ -f "$PDF" ]; then
+            gh release upload "$TAG" "$PDF" --clobber
+          fi

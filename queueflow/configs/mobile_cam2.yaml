@@ -1,0 +1,43 @@
+# Mobile handheld clip config template (Cam2)
+# Copy from mobile_cam1.yaml and adjust ROI/lines and paths per-clip.
+
+input_video_path: data/raw_videos/oceanpark_cam1.mp4
+output_dir: data/processed/mobile_cam2
+
+detector_weights_path: yolov8n.pt
+
+frame_sample_fps: 5
+resize_width: 960
+window_seconds: 2
+
+roi_polygon:
+  - [100, 100]
+  - [900, 100]
+  - [900, 600]
+  - [100, 600]
+
+entry_line:
+  - [200, 620]
+  - [860, 620]
+exit_line:
+  - [200, 80]
+  - [860, 80]
+
+entry_direction: ANY
+exit_direction: ANY
+
+stagnation_speed_threshold_px_s: 10.0
+
+forecast_bin_seconds: 60
+forecast_horizon_minutes: 120
+
+forecast_mode: projection  # baseline|projection
+projection_step_seconds: 60
+rate_estimation_window_seconds: 120
+scenario_busy_lambda_multiplier: 1.2
+scenario_relief_mu_multiplier: 1.3
+
+recommend_occupancy_high_threshold: 30
+recommend_net_inflow_threshold: 5
+recommend_stagnation_threshold: 0.6
+recommend_persistence_steps: 2

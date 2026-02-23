@@ -1,0 +1,2 @@
+clip_id,filename,capture_date,start_time,duration_s,location_note,weekday_or_weekend,holiday_flag,weather_note,camera_notes (shake/pan),remarks
+EXAMPLE_mobile_cam1_001,data/raw_videos/mobile_cam1.mp4,2026-02-02,14:30,180,"Ocean Park entrance; eye-level; approx 6m from queue",weekend,false,"overcast","mild shake; no zoom","2–5 min target; stable framing; ROI fully visible"

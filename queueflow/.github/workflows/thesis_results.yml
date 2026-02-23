@@ -1,0 +1,43 @@
+name: Thesis Results Pack
+
+on:
+  workflow_dispatch: {}
+
+jobs:
+  build-and-upload:
+    runs-on: ubuntu-latest
+
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Setup Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.11"
+
+      - name: Install dependencies
+        working-directory: queueflow
+        run: |
+          python -m pip install --upgrade pip
+          python -m pip install -r requirements.txt
+
+      - name: Build minimal public demo artefacts
+        working-directory: queueflow
+        run: |
+          python scripts/11_download_demo_clips.py --video_id voa_queue
+          python scripts/23_batch_run_manifest.py --manifest docs/batch_run_manifest_template.csv --continue-on-error --max-clips 1
+          python scripts/28_build_thesis_results_pack.py
+
+      - name: Run tests
+        working-directory: queueflow
+        run: |
+          python -m pytest -q
+
+      - name: Upload thesis results pack
+        uses: actions/upload-artifact@v4
+        with:
+          name: thesis-results-pack
+          path: queueflow/data/processed/thesis_results/**
+          if-no-files-found: error
+          retention-days: 14

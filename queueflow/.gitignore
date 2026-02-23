@@ -1,0 +1,27 @@
+# QueueFlow local artifacts / datasets
+
+# Raw videos (private / local)
+data/raw_videos/handheld_*
+data/raw_videos/oceanpark_real/
+
+# Runtime uploads (P16.14: uploaded videos persisted to disk)
+data/raw_videos/runtime_uploads/
+data/raw_videos/on_location_uploads/
+
+# Handheld real pack generated artifacts (private / local)
+configs/handheld_real/
+docs/handheld_manifest*.csv
+data/processed/handheld_real/
+
+# GitHub Pages demo site (generated; derived-only)
+docs/site/*.html
+docs/site/figures/
+docs/site/tables/
+docs/site/*.pdf
+docs/site/*.png
+
+# Common local-only clutter
+.DS_Store
+.pytest_cache/
+__pycache__/
+*.pyc

@@ -1,0 +1,51 @@
+# Public demo config (no user clip needed)
+# Downloads: see scripts/11_download_demo_clips.py and docs/demo_assets.md
+
+input_video_path: data/raw_videos/voa_queue.webm
+output_dir: data/processed/demo_voa_queue
+
+detector_weights_path: yolov8n.pt
+
+# Sampling and windowing (demo-friendly)
+frame_sample_fps: 5
+resize_width: 640
+window_seconds: 5
+
+# ROI + lines (placeholders)
+# You can calibrate these using the same workflow as mobile_cam1 (export first frame + preview overlay).
+roi_polygon:
+  - [40, 40]
+  - [600, 40]
+  - [600, 320]
+  - [40, 320]
+
+entry_line:
+  - [60, 300]
+  - [580, 300]
+exit_line:
+  - [60, 80]
+  - [580, 80]
+
+# Direction gating: ANY | POS_TO_NEG | NEG_TO_POS
+entry_direction: ANY
+exit_direction: ANY
+
+# Motion settings
+stagnation_speed_threshold_px_s: 10.0
+
+# Forecasting (short-clip-friendly binning)
+forecast_bin_seconds: 10
+forecast_horizon_minutes: 120
+
+# Projection (optional)
+forecast_mode: projection  # baseline|projection
+projection_step_seconds: 10
+rate_estimation_window_seconds: 60
+scenario_busy_lambda_multiplier: 1.2
+scenario_relief_mu_multiplier: 1.3
+
+# Recommendations (defaults)
+recommend_occupancy_high_threshold: 30
+recommend_net_inflow_threshold: 5
+recommend_stagnation_threshold: 0.6
+recommend_persistence_steps: 2

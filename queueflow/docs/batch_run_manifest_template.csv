@@ -1,0 +1,4 @@
+clip_id,config_path,mode,max_seconds,notes
+EXAMPLE_voa_standard,configs/demo_voa_queue.yaml,standard,,public demo
+EXAMPLE_voa_solutions,configs/demo_voa_queue_solutions.yaml,solutions,30,solutions path (optional max_seconds)
+EXAMPLE_voa_both,configs/demo_voa_queue.yaml,both,,run standard + solutions for same config

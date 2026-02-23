@@ -1,0 +1,69 @@
+# Public demo config — Ultralytics Solutions path (P11.3)
+# Downloads: python scripts/11_download_demo_clips.py --video_id voa_queue
+# Notes:
+# - This config is intentionally separate from configs/demo_voa_queue.yaml (baseline demo).
+# - Line point order affects ObjectCounter in/out direction; swap endpoints if in/out looks flipped.
+
+input_video_path: data/raw_videos/voa_queue.webm
+output_dir: data/processed/demo_voa_queue_solutions
+
+detector_weights_path: yolov8n.pt
+
+# Sampling and windowing (demo-friendly)
+frame_sample_fps: 5
+resize_width: 640
+window_seconds: 5
+
+# ROI + lines (safe defaults for 640x360)
+# Full-frame ROI: [(0,0),(639,0),(639,359),(0,359)]
+roi_polygon:
+  - [0, 0]
+  - [639, 0]
+  - [639, 359]
+  - [0, 359]
+
+# Horizontal lines across frame
+# NOTE: Point order matters for in/out direction.
+entry_line:
+  - [0, 180]
+  - [639, 180]
+exit_line:
+  - [0, 220]
+  - [639, 220]
+
+# Direction gating: ANY | POS_TO_NEG | NEG_TO_POS
+entry_direction: ANY
+exit_direction: ANY
+
+# Motion settings (used by overlay/vision preview; solutions metrics set speed/stagnation=0.0)
+stagnation_speed_threshold_px_s: 10.0
+
+# Forecasting (short-clip-friendly)
+forecast_bin_seconds: 10
+forecast_horizon_minutes: 120
+
+# Projection (demo-friendly, works with short clips)
+forecast_mode: projection  # baseline|projection
+projection_step_seconds: 10
+rate_estimation_window_seconds: 60
+scenario_busy_lambda_multiplier: 1.2
+scenario_relief_mu_multiplier: 1.3
+
+# Recommendations (defaults)
+recommend_occupancy_high_threshold: 30
+recommend_net_inflow_threshold: 5
+recommend_stagnation_threshold: 0.6
+recommend_persistence_steps: 2
+
+# --- Ultralytics Solutions optional settings (read by scripts/15_run_solutions_count.py) ---
+# Person-only filtering (COCO person class id 0)
+solutions_classes: [0]
+
+# Tracking backend (Ultralytics tracker YAML)
+# Default: botsort.yaml; alternative: bytetrack.yaml
+solutions_tracker: botsort.yaml
+
+# Detector thresholds for Solutions counters
+solutions_conf: 0.25
+solutions_iou: 0.7
+# solutions_device: cpu  # optional (or 0 / mps)

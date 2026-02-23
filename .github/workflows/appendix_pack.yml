@@ -1,0 +1,79 @@
+name: Appendix Pack
+
+on:
+  workflow_dispatch:
+    inputs:
+      build_docx:
+        description: "Build evaluation.docx (requires pandoc)"
+        required: false
+        type: boolean
+        default: true
+      build_pdf:
+        description: "Build evaluation.pdf (best-effort; requires LaTeX engine)"
+        required: false
+        type: boolean
+        default: false
+
+jobs:
+  build-and-upload:
+    runs-on: ubuntu-latest
+
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Setup Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.11"
+          cache: pip
+          cache-dependency-path: queueflow/requirements.txt
+
+      - name: Install dependencies
+        working-directory: queueflow
+        run: |
+          python -m pip install --upgrade pip
+          python -m pip install -r requirements.txt
+
+      - name: Build minimal public demo artefacts
+        working-directory: queueflow
+        run: |
+          python scripts/11_download_demo_clips.py --video_id voa_queue
+          python scripts/23_batch_run_manifest.py --manifest docs/batch_run_manifest_template.csv --continue-on-error --max-clips 1
+          python scripts/28_build_thesis_results_pack.py
+          python scripts/30_generate_evaluation_writeup.py
+
+      - name: Setup pandoc (for DOCX/PDF)
+        if: ${{ inputs.build_docx || inputs.build_pdf }}
+        uses: pandoc/actions/setup@v1
+
+      - name: Best-effort install TeX engine (PDF only)
+        if: ${{ inputs.build_pdf }}
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y texlive-xetex || echo "[CI] TeX engine install failed; PDF will be skipped if engine missing."
+
+      - name: Build appendix pack
+        working-directory: queueflow
+        run: |
+          if [ "${{ inputs.build_pdf }}" = "true" ]; then
+            # Use auto so the base pack succeeds even if TeX isn't available.
+            python scripts/31_build_appendix_pack.py --docx=on --pdf=auto
+          elif [ "${{ inputs.build_docx }}" = "true" ]; then
+            python scripts/31_build_appendix_pack.py --docx=on --pdf=off
+          else
+            python scripts/31_build_appendix_pack.py --docx=off --pdf=off
+          fi
+
+      - name: Run tests
+        working-directory: queueflow
+        run: |
+          python -m pytest -q
+
+      - name: Upload appendix pack
+        uses: actions/upload-artifact@v4
+        with:
+          name: thesis-appendix-pack
+          path: queueflow/data/processed/thesis_appendix_pack/**
+          if-no-files-found: error
+          retention-days: 14
