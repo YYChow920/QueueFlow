@@ -1,17 +1,20 @@
 # QueueFlow Streamlit configuration template.
-# See: https://docs.streamlit.io/develop/api-reference/configuration/config.toml
-#
-# Copy this file to queueflow/.streamlit/config.toml (it's already there
-# if you cloned the repo).  Adjust values to suit your environment.
 
 [server]
-# Maximum upload size in MB.  Streamlit's built-in default is 200 MB.
-# Increase if you need to upload longer / higher-resolution clips.
+port = 8501
+
+# Streamlit's built-in default is 200 MB.
 maxUploadSize = 200
 
-# Run in headless mode (no browser auto-open on server / CI).
+# No browser auto-open on server.
 headless = true
 
+[client]
+# Hide the non-related menu.
+toolbarMode = "minimal"
+
 [browser]
-# Disable anonymous usage telemetry.
 gatherUsageStats = false
+
+[theme]
+backgroundColor = "#f3fdff"

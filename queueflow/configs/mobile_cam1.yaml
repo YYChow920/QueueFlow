@@ -1,19 +1,16 @@
 # Mobile handheld clip config template (Cam1)
-# Goal: 2–5 minute eye-level handheld clip, fast calibration (ROI + entry/exit lines)
-# Replace input_video_path and tune roi_polygon/lines for your real clip.
-
 input_video_path: data/raw_videos/mobile_cam1.webm
 output_dir: data/processed/mobile_cam1
 
-# Detector weights (default baseline)
+# Detector 
 detector_weights_path: yolov8n.pt
 
-# Sampling and windowing (short clips)
+# Sampling 
 frame_sample_fps: 5
 resize_width: 640
 window_seconds: 2
 
-# ROI + lines (STARTING POINT: copy from configs/oceanpark_cam1.yaml; tune for handheld clip)
+# ROI + lines 
 roi_polygon:
   - [10, 10]
   - [630, 10]
@@ -27,7 +24,7 @@ exit_line:
   - [20, 40]
   - [620, 40]
 
-# Direction gating: ANY | POS_TO_NEG | NEG_TO_POS
+# Direction gating
 entry_direction: ANY
 exit_direction: ANY
 
@@ -38,8 +35,8 @@ stagnation_speed_threshold_px_s: 10.0
 forecast_bin_seconds: 10
 forecast_horizon_minutes: 120
 
-# Baseline forecast mode or mobile/low-data projection
-forecast_mode: projection  # baseline|projection
+# Baseline forecast mode 
+forecast_mode: projection  
 projection_step_seconds: 60
 rate_estimation_window_seconds: 120
 scenario_busy_lambda_multiplier: 1.2

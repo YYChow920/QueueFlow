@@ -1,24 +1,20 @@
 # QueueFlow local artifacts / datasets
 
-# Raw videos (private / local)
-data/raw_videos/handheld_*
-data/raw_videos/oceanpark_real/
+# Runtime uploads, generated configs, and processed outputs
+data/raw_videos/*
+!data/raw_videos/.gitkeep
+data/processed/*
+!data/processed/.gitkeep
+configs/runtime_uploads/*
+!configs/runtime_uploads/.gitkeep
 
-# Runtime uploads (P16.14: uploaded videos persisted to disk)
-data/raw_videos/runtime_uploads/
-data/raw_videos/on_location_uploads/
-
-# Handheld real pack generated artifacts (private / local)
-configs/handheld_real/
-docs/handheld_manifest*.csv
-data/processed/handheld_real/
-
-# GitHub Pages demo site (generated; derived-only)
-docs/site/*.html
-docs/site/figures/
-docs/site/tables/
-docs/site/*.pdf
-docs/site/*.png
+# Archived or machine-specific clutter
+archive/**/*.zip
+archive/**/*.mp4
+archive/**/*.mov
+archive/**/*.webm
+archive/**/*.csv
+archive/**/*.json
 
 # Common local-only clutter
 .DS_Store
