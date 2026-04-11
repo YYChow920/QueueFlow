@@ -1,5 +1,16 @@
 from __future__ import annotations
 
+"""Preview-layer geometry and time-window utilities.
+
+Report linkage:
+- Chapter 4.4: frame sampling, ROI, line-crossing interpretation
+- Chapter 4.5: windowed queue metrics preparation
+
+Reference linkage used in report:
+- [1] Python standard library docs
+- [11] OpenCV docs
+"""
+
 import math
 from dataclasses import dataclass
 from dataclasses import field
@@ -51,6 +62,7 @@ class VideoReader(Iterator[VideoFrame]):
         return self
 
     def __next__(self) -> VideoFrame:
+        # Emit frames at sample_fps while preserving video-time continuity.
         while True:
             ok, frame = self._cap.read()
             if not ok:
@@ -102,6 +114,7 @@ def crossed_line(
     direction: str = "ANY",
     eps: float = 1e-9,
 ) -> bool:
+    # Directional crossing is the basis for inflow/outflow counting.
     direction = direction.upper()
     s1 = line_side(line, prev_point)
     s2 = line_side(line, curr_point)
@@ -142,6 +155,7 @@ def _point_on_segment(
 
 
 def point_in_polygon(point: tuple[float, float], polygon: Sequence[tuple[float, float]]) -> bool:
+    # ROI inclusion test used to determine queue occupancy.
     if len(polygon) < 3:
         return False
 
@@ -188,6 +202,7 @@ class WindowAggregator:
         self._buffer: list[FrameMetrics] = []
 
     def add(self, metrics: FrameMetrics) -> list[dict]:
+        # Aggregate frame metrics into fixed windows for forecast-ready CSV rows.
         if metrics.timestamp_s < 0:
             raise ValueError("timestamp_s must be >= 0")
 

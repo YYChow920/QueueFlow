@@ -35,7 +35,7 @@ def test_window_aggregator_emits_windows() -> None:
     assert flushed[0]["timestamp_end"] == 20.0
 
 
-# P16.29 — track_ids_in_roi & unique_persons
+# track_ids_in_roi & unique_persons
 
 def test_unique_persons_computed_from_track_ids() -> None:
     """unique_persons should be the union of all track_ids_in_roi in the window."""

@@ -87,8 +87,9 @@ Minimal launcher and demo flow.
 ### `docs/method_overview.md`
 Method narrative: detection/tracking -> occupancy/flow -> short-horizon forecast.
 
-### `docs/intro_md.md`
+### `docs/intro.md`
 This complete guide.
+
 
 ## 6. Script Files (Entry Points and Helpers)
 
@@ -223,10 +224,10 @@ The codebase already includes:
 8. Artifact discovery helpers and output ZIP bundling.
 9. Pytest suites for core logic and workflow behaviors.
 
-## 10. Environment Setup (No requirements.txt currently found)
+## 10. Environment Setup
 
-At the time of writing, this workspace does not include `requirements.txt`.
-Use a virtual environment and install required packages manually.
+This workspace includes `requirements.txt` under `queueflow/`.
+Use a virtual environment and install dependencies from that file.
 
 From `queueflow/`:
 
@@ -234,7 +235,7 @@ From `queueflow/`:
 python3 -m venv .venv
 source .venv/bin/activate
 pip install --upgrade pip
-pip install streamlit ultralytics supervision opencv-python numpy pyyaml pytest
+pip install -r requirements.txt
 ```
 
 If your environment already works (for example `.venv` already exists), you can skip reinstalling.
@@ -318,5 +319,3 @@ pytest -q tests/test_local_ui_workflow.py
 6. Verify output cards, forecast table, and preview video.
 7. Download generated outputs from UI if needed.
 
----
-Last updated: 2026-03-20

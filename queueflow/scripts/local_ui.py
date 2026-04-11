@@ -1,4 +1,16 @@
 #!/usr/bin/env python3
+"""QueueFlow local Streamlit UI.
+
+Report linkage:
+- Chapter 3.5 / 3.6: workflow and artefact flow
+- Chapter 4.3: upload-first UI implementation
+- Chapter 4.5 / 4.6: queue metrics and short-horizon forecast display
+
+Reference linkage used in report:
+- [1] Python standard library docs
+- [2] Streamlit API docs
+- [11] OpenCV VideoCapture docs
+"""
 from __future__ import annotations
 
 import subprocess
@@ -41,6 +53,8 @@ _SESSION_UPLOAD_KEYS = (
 _UPLOAD_ALLOWED_TYPES = ["mp4", "mov", "webm", "avi"]
 
 def _run_command(cmd: list[str], cwd: Path) -> tuple[int, str]:
+    # Run backend command as a subprocess so UI can surface stdout/stderr and
+    # keep the execution trace inspectable for reviewer-facing demonstrations.
     proc = subprocess.run(cmd, cwd=str(cwd), text=True, capture_output=True)
     out = (proc.stdout or "") + ("\n" if proc.stdout and proc.stderr else "") + (proc.stderr or "")
     return proc.returncode, out.strip()
@@ -51,6 +65,8 @@ def _session_text(key: str) -> str:
 
 
 def _clear_upload_session_state(*, show_warning: bool = True) -> None:
+    # Clear upload-bound session keys to avoid stale runtime-config linkage when
+    # a user replaces/loses the previously uploaded local file.
     for key in _SESSION_UPLOAD_KEYS:
         st.session_state.pop(key, None)
     if show_warning:
@@ -80,6 +96,8 @@ def _ensure_runtime_config(
     session_runtime_run_id: str,
     same_upload: bool,
 ) -> str:
+    # Chapter 4.2 method: generate run-specific YAML from a stable template so
+    # each uploaded video maps to a reproducible config + output directory.
     should_refresh = (
         session_upload_path
         and (
@@ -105,6 +123,8 @@ def _ensure_runtime_config(
 
 
 def _get_video_duration_seconds(video_path: str | Path) -> int:
+    # Fast metadata probe for preview UX; falls back to a safe short duration if
+    # decoding fails so UI flow remains stable.
     try:
         import cv2
 
@@ -122,6 +142,7 @@ def _get_video_duration_seconds(video_path: str | Path) -> int:
 
 
 def _queue_movement_label(headcount_summary: dict[str, object]) -> str:
+    # Lightweight operational interpretation layer used in UI cards.
     net_flow = headcount_summary.get("net_flow")
     if net_flow is None:
         return "N/A"
@@ -137,6 +158,8 @@ def _queue_movement_label(headcount_summary: dict[str, object]) -> str:
 
 
 def _queueflow_status_label(occupancy: object) -> tuple[str, str]:
+    # Threshold bins intentionally prioritize interpretability over complexity,
+    # matching the proof-of-concept objective described in the report.
     try:
         count = float(str(occupancy))
     except (TypeError, ValueError):
@@ -207,6 +230,8 @@ def _format_queue_count(value: object) -> str:
 
 
 def _forecast_table_rows(last_run: dict[str, object], rows: list[dict[str, str]]) -> list[dict[str, str]]:
+    # Normalize output rows to a fixed Now/+10/+20/+30 structure so report
+    # screenshots and reviewer walk-throughs remain consistent between runs.
     headcount_summary: dict[str, object] = last_run.get("headcount_summary", {})  
     current_value = headcount_summary.get("current_occupancy", last_run.get("headcount_now", "N/A"))
     table_rows = [

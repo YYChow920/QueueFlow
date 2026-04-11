@@ -274,7 +274,7 @@ def test_build_outputs_zip_includes_derived_only(tmp_path: Path) -> None:
 
 
 # ---------------------------------------------------------------------------
-# P16.12 — Forecast panel helpers
+# Forecast panel helpers
 # ---------------------------------------------------------------------------
 
 
@@ -449,7 +449,7 @@ def test_last_run_payload_includes_forecast_keys() -> None:
 
 
 # ---------------------------------------------------------------------------
-# P16.14 — Upload persistence + size guardrails
+# Upload persistence + size guardrails
 # ---------------------------------------------------------------------------
 
 

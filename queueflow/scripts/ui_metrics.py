@@ -1,5 +1,15 @@
 from __future__ import annotations
 
+"""QueueFlow UI-side metric and forecast summarization helpers.
+
+Report linkage:
+- Chapter 4.5: queue metrics interpretation for reviewer-facing output
+- Chapter 4.6: short-horizon forecast table/chart summarization
+
+Reference linkage used in report:
+- [1] Python standard library docs
+"""
+
 import csv
 import importlib.util
 import sys
@@ -96,6 +106,8 @@ def build_forecast_summary(
     step_seconds: int | None = None,
     bin_seconds: int | None = None,
 ) -> dict[str, str]:
+    # Convert raw forecast rows into concise operator-facing signals
+    # (peak value, time-to-peak, state badges).
     if not forecast_rows:
         return {
             "peak_occupancy": "N/A",
@@ -134,6 +146,7 @@ def build_forecast_summary(
 
 
 def classify_occupancy_level(count: float | int | None) -> dict[str, str]:
+    # Human-readable level bins used by UI cards and report screenshots.
     if count is None or (isinstance(count, float) and count != count):
         return dict(_EMPTY_LEVEL)
     rounded = int(round(count))
@@ -154,6 +167,8 @@ def build_observation_summary(headcount_summary: dict[str, object]) -> dict[str,
 
 
 def compute_headcount_summary(metrics_csv_path: Path | str | None) -> dict[str, object]:
+    # Parse metrics CSV robustly (alias columns included) so UI remains stable
+    # across historical schema variants in archived runs.
     result: dict[str, object] = {
         "current_occupancy": None,
         "avg_occupancy": None,
@@ -237,6 +252,8 @@ def generate_forecast_projection(
     existing_forecast_rows: list[dict[str, str]] | None = None,
     include_now: bool = False,
 ) -> tuple[list[dict[str, str]], str]:
+    # Prefer model-generated forecast rows; fallback to simple rate projection so
+    # the Now/+10/+20/+30 panel can still render in edge cases.
     if existing_forecast_rows and len(existing_forecast_rows) >= 2:
         try:
             resampled = _resample_forecast_to_steps(existing_forecast_rows, horizon_steps=horizon_steps, step_seconds=step_seconds)

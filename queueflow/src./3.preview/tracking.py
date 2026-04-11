@@ -1,5 +1,16 @@
 from __future__ import annotations
 
+"""Detection and tracking adapters for queue-scene video.
+
+Report linkage:
+- Chapter 4.4.3: YOLO-based person detection and temporal tracking
+- Chapter 4.5: track continuity as prerequisite for flow/speed metrics
+
+Reference linkage used in report:
+- [8]-[10] Ultralytics YOLO docs
+- [12] Supervision ByteTrack docs
+"""
+
 from dataclasses import dataclass
 from pathlib import Path
 
@@ -26,6 +37,7 @@ class YOLOv8PersonDetector:
         self.conf_threshold = float(conf_threshold)
 
     def detect(self, image_bgr: np.ndarray) -> Detections:
+        # Restrict to person class (cls == 0) to align with queue analytics scope.
         if image_bgr is None or image_bgr.size == 0:
             return Detections(xyxy=np.zeros((0, 4), dtype=np.float32), confidence=np.zeros((0,), dtype=np.float32))
 
@@ -66,6 +78,8 @@ class ByteTrackTracker:
         )
 
     def update(self, detections: Detections) -> list[Track]:
+        # Stable track_id continuity across frames enables inflow/outflow and
+        # movement-speed estimation in downstream metrics logic.
         if detections.xyxy.size == 0:
             _ = self._tracker.update_with_detections(
                 sv.Detections(

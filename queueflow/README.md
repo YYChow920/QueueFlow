@@ -72,11 +72,7 @@ Typical generated files in each run folder:
 
 ## Documentation
 
+- `docs/intro.md`
 - `docs/quick_start.md`
 - `docs/method_overview.md`
-- `docs/intro_md.md`
 
-## Notes
-
-- Runtime folders under `data/` and `configs/runtime_uploads/` are generated automatically.
-- The source folder is currently named `src.` (with a trailing dot), and scripts already resolve this path internally.

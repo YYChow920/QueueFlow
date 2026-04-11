@@ -1,5 +1,16 @@
 from __future__ import annotations
 
+"""QueueFlow CLI orchestrator for vision -> forecast -> recommend -> report.
+
+Report linkage:
+- Chapter 3.5 / 4.4: staged backend execution
+- Chapter 4.6: forecast output generation and summary
+- Chapter 4.7: module-level code organization
+
+Reference linkage used in report:
+- [1] Python standard library docs
+"""
+
 import argparse
 import csv
 import importlib.util
@@ -28,6 +39,7 @@ warn = APP_CORE_MODULE.warn
 
 
 def parse_args(argv: list[str] | None = None) -> argparse.Namespace:
+    # Keep CLI options minimal and explicit for reproducible project demos.
     parser = argparse.ArgumentParser(description="QueueFlow end-to-end pipeline + report")
     parser.add_argument(
         "--config",
@@ -53,6 +65,8 @@ def parse_args(argv: list[str] | None = None) -> argparse.Namespace:
 
 
 def _resolve_configs(repo_root: Path, raw_configs: list[str] | None) -> list[Path]:
+    # Default behavior: run all configs under configs/*.yaml when user does not
+    # provide explicit --config values.
     if raw_configs:
         return [Path(c) for c in raw_configs]
 
@@ -65,6 +79,7 @@ def _resolve_configs(repo_root: Path, raw_configs: list[str] | None) -> list[Pat
 
 
 def _pipeline_steps() -> list[tuple[str, list[str]]]:
+    # Canonical step order from methodology: vision, forecast, recommend.
     return [
         ("vision", [sys.executable, str(APP_CORE_PATH), "pipeline", "vision"]),
         ("forecast", [sys.executable, str(APP_CORE_PATH), "pipeline", "forecast"]),

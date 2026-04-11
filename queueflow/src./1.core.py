@@ -1,4 +1,20 @@
 from __future__ import annotations
+
+"""QueueFlow shared core utilities.
+
+Main responsibilities:
+- Parse/validate YAML config into a typed QueueFlowConfig object.
+- Resolve project-relative paths for runtime and processed artefacts.
+- Provide structured JSON logging helpers for reproducible runs.
+- Store and format latency profiling payloads for report/demo evidence.
+- Provide queue-state badge mapping used by UI and summaries.
+
+Report linkage:
+- Chapter 4.2: configuration methodology and validation.
+- Chapter 3.6 / 4.4: reproducible artefact flow and runtime observability.
+- Chapter 4.5 / 4.6: interpretable queue status labels.
+"""
+
 import json
 import logging
 import math
@@ -57,6 +73,9 @@ class LatencyBreakdown:
 
 
 def _infer_project_root(config_path: Path) -> Path:
+    # Supports both configs/*.yaml and configs/runtime_uploads/*.yaml layouts.
+    # This keeps path resolution stable when runs are launched from generated
+    # runtime configs instead of static template files.
     resolved = config_path.resolve()
     for parent in (resolved.parent, *resolved.parents):
         if parent.name == "configs" and parent.parent.exists():
@@ -74,6 +93,8 @@ def _read_yaml(path: Path) -> dict[str, Any]:
 
 
 def _coerce_path(root: Path, value: Any, field_name: str) -> Path:
+    # Config paths can be absolute or project-relative. Relative paths are
+    # normalized against inferred project root for consistent runtime behavior.
     if not isinstance(value, str):
         raise ConfigError(f"{field_name} must be a string path")
     path = Path(value).expanduser()
@@ -81,6 +102,7 @@ def _coerce_path(root: Path, value: Any, field_name: str) -> Path:
 
 
 def _coerce_number(raw: dict[str, Any], field_name: str, default: float | int | None = None, *, cast=float) -> float | int:
+    # Central numeric coercion keeps validation error messages consistent.
     value = raw.get(field_name, default)
     if value is None or isinstance(value, bool):
         raise ConfigError(f"{field_name} must be numeric")
@@ -91,6 +113,8 @@ def _coerce_number(raw: dict[str, Any], field_name: str, default: float | int | 
 
 
 def _coerce_bool(raw: dict[str, Any], field_name: str, default: bool) -> bool:
+    # Accept common string booleans from YAML while still rejecting ambiguous
+    # values to avoid silent configuration mistakes.
     value = raw.get(field_name, default)
     if isinstance(value, bool):
         return value
@@ -102,6 +126,7 @@ def _coerce_bool(raw: dict[str, Any], field_name: str, default: bool) -> bool:
 
 
 def _coerce_points(raw: dict[str, Any], field_name: str, *, exact: int | None = None, minimum: int = 0) -> list[tuple[float, float]]:
+    # Used for ROI polygon and entry/exit line geometry validation.
     value = raw.get(field_name)
     if not isinstance(value, list):
         raise ConfigError(f"{field_name} must be a list of [x, y] points")
@@ -116,6 +141,8 @@ def _coerce_points(raw: dict[str, Any], field_name: str, *, exact: int | None = 
 
 
 def load_config(path: str | Path) -> QueueFlowConfig:
+    # Core configuration entry point for launcher/UI/pipeline.
+    # Converts raw YAML into a strongly typed dataclass used across modules.
     config_path = Path(path).expanduser()
     raw = _read_yaml(config_path)
     root = _infer_project_root(config_path)
@@ -163,6 +190,7 @@ def setup_logging(level: int = logging.INFO) -> None:
 
 
 def log_event(level: int, event: str, **fields: Any) -> None:
+    # JSON log events make workflow traces easy to parse and archive.
     payload = {"ts": datetime.now(timezone.utc).isoformat(), "level": logging.getLevelName(level), "event": event, **fields}
     logging.log(level, json.dumps(payload, ensure_ascii=False))
 
@@ -189,6 +217,8 @@ def build_latency_profile_payload(
     breakdown: LatencyBreakdown,
     notes: str | None = None,
 ) -> dict[str, Any]:
+    # Convert accumulated stage timings to per-frame latency terms so runs with
+    # different clip lengths can still be compared fairly.
     scale = (1.0 / processed_frames) if processed_frames else 0.0
 
     return {
@@ -210,10 +240,12 @@ def build_latency_profile_payload(
 
 
 def try_read_latency_profile(path: Path) -> dict[str, Any] | None:
+    # Optional helper: return None when profile does not exist.
     return json.loads(path.read_text(encoding="utf-8")) if path.exists() else None
 
 
 def format_latency_one_liner(payload: dict[str, Any]) -> str:
+    # Report-friendly compact summary line for markdown outputs.
     per_frame = payload.get("breakdown_ms_per_frame") or {}
     if not isinstance(per_frame, dict):
         per_frame = {}
@@ -232,6 +264,7 @@ def format_latency_one_liner(payload: dict[str, Any]) -> str:
 
 
 def queue_state_badge(occupancy: float) -> str:
+    # Interpretable occupancy buckets used in UI/status summaries.
     if not math.isfinite(occupancy):
         return "N/A"
     if occupancy < 5:

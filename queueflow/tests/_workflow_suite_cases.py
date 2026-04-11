@@ -308,7 +308,7 @@ class TestHeadcountSummaryFromSyntheticCsv:
         result = compute_headcount_summary(None)
         assert result["frame_count"] == 0
 
-    # P16.25: Schema adapter tests
+    # Schema adapter tests
 
     def test_alias_queue_count(self, tmp_path):
         """Occupancy read from 'queue_count' alias."""
@@ -435,7 +435,7 @@ class TestForecastProjectionAlways3Rows:
 
 
 # =====================================================================
-# P16.28: classify_occupancy_level + build_observation_summary
+# classify_occupancy_level + build_observation_summary
 # =====================================================================
 
 
@@ -574,7 +574,7 @@ class TestHeadcountSummaryIncludesObservation:
 
 
 # =====================================================================
-# P16.29 — Unique persons (deduplicated count) tests
+# Unique persons (deduplicated count) tests
 # =====================================================================
 
 
@@ -890,7 +890,7 @@ def test_build_outputs_zip_includes_derived_only(tmp_path: Path) -> None:
 
 
 # ---------------------------------------------------------------------------
-# P16.12 — Forecast panel helpers
+# Forecast panel helpers
 # ---------------------------------------------------------------------------
 
 
@@ -1065,7 +1065,7 @@ def test_last_run_payload_includes_forecast_keys() -> None:
 
 
 # ---------------------------------------------------------------------------
-# P16.14 — Upload persistence + size guardrails
+# Upload persistence + size guardrails
 # ---------------------------------------------------------------------------
 
 
@@ -1231,7 +1231,7 @@ class TestInferProjectRoot:
 
 
 class TestRuntimeConfigAbsolutePath:
-    """P16.26 Fix A: create_runtime_config_from_template must write
+    """Fix A: create_runtime_config_from_template must write
     an absolute input_video_path."""
 
     def test_input_video_path_is_absolute(self, tmp_path: Path) -> None:
@@ -1283,7 +1283,7 @@ class TestRuntimeConfigAbsolutePath:
 
 
 class TestLoadConfigRuntimeUploads:
-    """P16.26 end-to-end: load_config must resolve paths correctly
+    """End-to-end: load_config must resolve paths correctly
     when the config lives in configs/runtime_uploads/."""
 
     def _make_full_config(
@@ -1663,7 +1663,7 @@ class TestGenerateForecastProjection:
 # ---------------------------------------------------------------------------
 
 
-class TestBuildLastRunPayloadP18:
+class TestBuildLastRunPayload:
 
     def test_contains_new_fields(self) -> None:
         payload = build_last_run_payload(

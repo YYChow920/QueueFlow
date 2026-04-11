@@ -1,5 +1,11 @@
 from __future__ import annotations
 
+"""Rule-based operational recommendation layer.
+
+Report linkage:
+- Chapter 1.3 and 4.6: convert forecasted queue states into actionable guidance
+"""
+
 from dataclasses import dataclass
 
 
@@ -15,6 +21,7 @@ class RecommendationEvent:
 
 
 def _persistence_first_index(mask: list[bool], *, k: int) -> int | None:
+    # Debounce noisy single-step triggers by requiring k consecutive positives.
     if k <= 0:
         raise ValueError("k must be > 0")
     run = 0
@@ -42,6 +49,8 @@ def generate_recommendations(
     - horizon_step, timestamp_end, occupancy_pred, inflow_pred, outflow_pred
     """
 
+    # Recommendation policy is intentionally transparent (threshold + persistence)
+    # to stay explainable for non-technical operations stakeholders.
     events: list[RecommendationEvent] = []
 
     # Trigger: current stagnation already high (immediate action)

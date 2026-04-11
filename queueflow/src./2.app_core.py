@@ -1,5 +1,19 @@
 from __future__ import annotations
 
+"""QueueFlow backend orchestration and pipeline commands.
+
+Report linkage:
+- Chapter 3.5 / 4.4: staged backend workflow (sanity, qc, preview, pipeline)
+- Chapter 4.5: queue metrics generation from tracked observations
+- Chapter 4.6: forecast and recommendation generation
+
+Reference linkage used in report:
+- [1] Python standard library docs
+- [8]-[10] Ultralytics YOLO docs (detection/prediction integration)
+- [11] OpenCV docs (video reading/drawing)
+- [12] Supervision ByteTrack docs
+"""
+
 import argparse
 import csv
 import importlib.util
@@ -19,6 +33,8 @@ MODULE_ROOT = Path(__file__).resolve().parent
 
 
 def _load_module(module_name: str, module_path: Path, *, aliases: tuple[str, ...] = ()):
+    # Dynamically load numbered modules so simplified file names (1.core.py,
+    # 3.preview/*, 4.forecast/*) can still be imported in a controlled runtime.
     spec = importlib.util.spec_from_file_location(module_name, module_path)
     if spec is None or spec.loader is None:
         raise ImportError(f"Could not load module {module_name} from {module_path}")
@@ -72,11 +88,13 @@ generate_recommendations = RECOMMEND_RULES_MODULE.generate_recommendations
 
 
 def _rows(path: Path) -> list[dict[str, str]]:
+    # Shared CSV reader for pipeline artefacts.
     with path.open("r", encoding="utf-8", newline="") as handle:
         return list(csv.DictReader(handle))
 
 
 def _write_csv(path: Path, fields: list[str], rows: list[dict[str, object]]) -> None:
+    # Keep deterministic field order in artefacts so reports/tests are stable.
     path.parent.mkdir(parents=True, exist_ok=True)
     with path.open("w", encoding="utf-8", newline="") as handle:
         writer = csv.DictWriter(handle, fieldnames=fields)
@@ -98,6 +116,8 @@ def _float_rows(path: Path) -> list[dict[str, float]]:
 
 
 def _draw_overlay(image: np.ndarray, cfg: QueueFlowConfig, entry_line: Line, exit_line: Line) -> None:
+    # Reviewer-facing visual evidence: ROI polygon + directional entry/exit lines
+    # used by queue inflow/outflow interpretation.
     polygon = np.array([[int(x), int(y)] for x, y in cfg.roi_polygon], dtype=np.int32).reshape((-1, 1, 2))
     cv2.polylines(image, [polygon], True, (0, 255, 0), 2)
     for label, line, color in ((f"ENTRY ({cfg.entry_direction})", entry_line, (255, 0, 0)), (f"EXIT ({cfg.exit_direction})", exit_line, (0, 0, 255))):
@@ -108,6 +128,10 @@ def _draw_overlay(image: np.ndarray, cfg: QueueFlowConfig, entry_line: Line, exi
 
 
 def _process_tracks(frame_time_s: float, tracks: list[Any], cfg: QueueFlowConfig, entry_line: Line, exit_line: Line, previous: dict[int, tuple[tuple[float, float], float]], seen_in: set[int] | None = None, seen_out: set[int] | None = None) -> tuple[int, int, int, float, float, set[int], dict[int, tuple[tuple[float, float], float]]]:
+    # Core queue metric extraction:
+    # - occupancy from ROI inclusion
+    # - inflow/outflow from directional line crossing
+    # - movement speed + stagnation from temporal track continuity
     occupancy = inflow = outflow = still_count = 0
     inside_ids: set[int] = set()
     speeds: list[float] = []
@@ -142,6 +166,7 @@ def _process_tracks(frame_time_s: float, tracks: list[Any], cfg: QueueFlowConfig
 
 
 def sanity_check_main(argv: list[str] | None = None) -> int:
+    # Step 1 in review flow: verify config and input path before heavy compute.
     parser = argparse.ArgumentParser(description="QueueFlow input sanity check")
     parser.add_argument("--config", required=True)
     try:
@@ -277,6 +302,8 @@ def preview_overlay_main(argv: list[str] | None = None) -> int:
 
 
 def run_vision_pipeline_main(argv: list[str] | None = None) -> int:
+    # Chapter 4.4 implementation entry:
+    # frame sampling -> detection -> tracking -> queue metrics aggregation.
     parser = argparse.ArgumentParser(description="QueueFlow vision pipeline")
     parser.add_argument("--config", required=True)
     args = parser.parse_args(argv)
@@ -295,6 +322,7 @@ def run_vision_pipeline_main(argv: list[str] | None = None) -> int:
     processed_frames = 0
     detect_total_ms = track_total_ms = post_total_ms = 0.0
 
+    # Per-frame loop computes both queue signals and timing evidence.
     for frame in reader:
         processed_frames += 1
         detect_start = time.perf_counter()
@@ -313,10 +341,12 @@ def run_vision_pipeline_main(argv: list[str] | None = None) -> int:
 
     rows.extend(aggregator.flush())
     metrics_path = _artifact_path(cfg, "metrics", "csv")
+    # Persist metrics CSV as the canonical handoff artefact to forecast/recommend.
     _write_csv(metrics_path, ["timestamp_start", "timestamp_end", "occupancy", "inflow", "outflow", "avg_speed", "stagnation_ratio", "unique_persons"], rows)
     elapsed_s = time.perf_counter() - start
     effective_fps = processed_frames / elapsed_s if elapsed_s > 0 else 0.0
     latency_path = _artifact_path(cfg, "latency_profile", "json")
+    # Persist latency profile for reproducibility and report-side performance notes.
     _write_json(
         latency_path,
         build_latency_profile_payload(
@@ -333,6 +363,8 @@ def run_vision_pipeline_main(argv: list[str] | None = None) -> int:
 
 
 def run_forecast_main(argv: list[str] | None = None) -> int:
+    # Chapter 4.6 implementation entry:
+    # metrics -> binning -> rate estimation -> scenario projections.
     parser = argparse.ArgumentParser(description="QueueFlow projection forecast")
     parser.add_argument("--config", required=True)
     parser.add_argument("--metrics-input-path", default=None)
@@ -347,12 +379,15 @@ def run_forecast_main(argv: list[str] | None = None) -> int:
         warn("forecast_no_data", metrics_path=str(metrics_path))
         return 2
 
+    # Projection step is configurable to match demonstration/report horizon granularity.
     step_seconds = cfg.projection_step_seconds
     binned_rows = bin_metrics_rows(metrics, bin_seconds=step_seconds)
     _write_csv(_artifact_path(cfg, "binned_metrics", "csv"), ["timestamp_start", "timestamp_end", "occupancy", "inflow", "outflow", "avg_speed", "stagnation_ratio"], binned_rows)
     rates = estimate_rates_from_windows(metrics, window_seconds=cfg.window_seconds, lookback_seconds=cfg.rate_estimation_window_seconds)
     current_occupancy = float(metrics[-1].get("occupancy", 0.0))
     horizon_seconds = cfg.forecast_horizon_minutes * 60
+    # Base scenario plus "busy" and "relief" multipliers provide interpretable
+    # what-if envelopes for short-term operational planning.
     base = project_queue(n0=current_occupancy, lambda_in_per_s=rates.lambda_in_per_s, mu_out_per_s=rates.mu_out_per_s, horizon_seconds=horizon_seconds, step_seconds=step_seconds)
     busy = project_queue(n0=current_occupancy, lambda_in_per_s=rates.lambda_in_per_s * cfg.scenario_busy_lambda_multiplier, mu_out_per_s=rates.mu_out_per_s, horizon_seconds=horizon_seconds, step_seconds=step_seconds)
     relief = project_queue(n0=current_occupancy, lambda_in_per_s=rates.lambda_in_per_s, mu_out_per_s=rates.mu_out_per_s * cfg.scenario_relief_mu_multiplier, horizon_seconds=horizon_seconds, step_seconds=step_seconds)
@@ -378,6 +413,8 @@ def run_forecast_main(argv: list[str] | None = None) -> int:
 
 
 def recommend_main(argv: list[str] | None = None) -> int:
+    # Convert forecast outputs into transparent rule-based actions that are easy
+    # to communicate in operator-facing and dissertation contexts.
     parser = argparse.ArgumentParser(description="QueueFlow recommendations")
     parser.add_argument("--config", required=True)
     parser.add_argument("--metrics-input-path", default=None)
@@ -402,6 +439,7 @@ def recommend_main(argv: list[str] | None = None) -> int:
     )
     json_path = _artifact_path(cfg, "recommendations", "json")
     csv_path = _artifact_path(cfg, "recommendations", "csv")
+    # Persist both machine-readable JSON and compact CSV summaries.
     _write_json(json_path, {"video_id": cfg.input_video_path.stem, "current": current_row, "events": [asdict(event) for event in events]})
     _write_csv(csv_path, ["event_time_s", "horizon_step", "trigger_type", "recommended_action", "reason"], [{"event_time_s": event.event_time_s, "horizon_step": event.horizon_step, "trigger_type": event.trigger_type, "recommended_action": event.recommended_action, "reason": event.reason} for event in events])
     print(f"[QueueFlow] Recommendations written to: {json_path}")
@@ -454,6 +492,8 @@ def _root_usage() -> str:
 
 
 def _dispatch_group(argv: list[str], *, group_name: str, commands: dict[str, CommandHandler], usage: str) -> int:
+    # Shared command-dispatch helper keeps CLI behavior consistent across review
+    # and pipeline groups.
     if not argv:
         print(usage, file=sys.stderr)
         return 2
@@ -468,6 +508,8 @@ def _dispatch_group(argv: list[str], *, group_name: str, commands: dict[str, Com
 
 
 def main(argv: list[str] | None = None) -> int:
+    # Root CLI entry for both methodological groups:
+    # review (sanity/qc/preview) and pipeline (vision/forecast/recommend).
     args = list(sys.argv[1:] if argv is None else argv)
     if not args:
         print(_root_usage(), file=sys.stderr)

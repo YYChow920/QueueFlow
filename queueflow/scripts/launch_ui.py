@@ -1,8 +1,16 @@
 #!/usr/bin/env python3
 """QueueFlow Local UI Launcher.
     python scripts/launch_ui.py   # validate + launch #(dry-run)
+
+Report linkage:
+- Chapter 4.1 (local proof-of-concept launch path)
+- Chapter 4.1.4 (Streamlit launcher support and pre-flight checks)
+
+Reference linkage used in report:
+- [1] Python standard library docs (argparse/subprocess/path handling)
+- [2] Streamlit docs (local app launch behavior)
+- [3] VS Code Python workflow context
 """
-# add annotations
 from __future__ import annotations
 import argparse
 import socket
@@ -14,7 +22,8 @@ import urllib.request
 import webbrowser
 from pathlib import Path
 
-# constant
+# Launcher constraints used by the final demo path.
+# These values are intentionally strict so demo URL and checks stay stable.
 _MIN_PYTHON = (3, 10)
 _MIN_STREAMLIT = "1.37.0"
 _PREFERRED_PORT = 8501
@@ -31,6 +40,8 @@ _APP_SCRIPT_CANDIDATES = (
 
 
 def _resolve_app_script() -> Path | None:
+    # Keep backward compatibility with historical script names used in earlier
+    # project iterations while preferring the current local_ui entry point.
     for candidate in _APP_SCRIPT_CANDIDATES:
         if candidate.exists():
             return candidate
@@ -49,6 +60,8 @@ def _version_tuple(version_str: str) -> tuple[int, ...]:
 
 
 def check_python_version() -> tuple[bool, str]:
+    # Operational requirement from report Chapter 4: local environment must be
+    # reproducible for demonstration, so hard-fail below minimum version.
     current_version = sys.version_info[:2]
 
     if current_version >= _MIN_PYTHON:
@@ -67,6 +80,8 @@ def _check_package_version(
     install_hint: str,
 ) -> tuple[bool, str]:
     """Check whether a package exists and optionally meets a minimum version."""
+    # This directly supports the "pre-flight" concept described in the report:
+    # catch environment issues before launching the UI workflow.
     try:
         module = __import__(module_name)
     except ImportError:
@@ -114,6 +129,7 @@ def check_app_script() -> tuple[bool, str]:
 
 def run_all_checks() -> list[dict[str, object]]:
     """Run every pre-flight check and collect the results."""
+    # Ordered check execution makes launcher output predictable for reviewers.
     checks = [
         ("Python version", check_python_version),
         ("Streamlit", check_streamlit),
@@ -146,6 +162,8 @@ def _print_check_results(results: list[dict[str, object]]) -> bool:
 
 def _has_critical_failures(results: list[dict[str, object]]) -> bool:
     """Return True if any critical check failed."""
+    # Non-critical packages can be warned, but missing Python/UI script should
+    # stop launch because the demo path cannot proceed.
     for result in results:
         if result["name"] in _CRITICAL_CHECKS and not result["ok"]:
             return True
@@ -156,6 +174,8 @@ def _has_critical_failures(results: list[dict[str, object]]) -> bool:
 
 def build_launch_command(port: int | None = None) -> list[str]:
     """Return the exact command list to launch Streamlit."""
+    # Launch via "python -m streamlit" to guarantee current interpreter usage
+    # from the active virtual environment.
     port = port or choose_launch_port()
     app_script = _resolve_app_script()
     if app_script is None:
@@ -191,6 +211,7 @@ def _is_port_available(port: int, *, host: str = _LOCAL_HOST) -> bool:
 
 def choose_launch_port(preferred_port: int = _PREFERRED_PORT) -> int:
     """Use the preferred Streamlit port only, keeping the final demo URL stable."""
+    # Fixed-port behavior is chosen for presentation consistency in report/demo.
     if _is_port_available(preferred_port):
         return preferred_port
     raise RuntimeError(
@@ -223,6 +244,8 @@ def _http_ready(url: str, *, timeout_seconds: float = 1.5) -> bool:
 
 
 def _wait_until_ready(port: int, *, timeout_seconds: float) -> str | None:
+    # Poll both localhost and loopback forms, because browser/OS resolution can
+    # differ even though both refer to the same local service.
     deadline = time.monotonic() + timeout_seconds
     while time.monotonic() < deadline:
         for url in _url_candidates(port):

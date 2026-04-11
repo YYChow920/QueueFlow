@@ -1,5 +1,11 @@
 from __future__ import annotations
 
+"""Forecast pre-processing: metrics window binning.
+
+Report linkage:
+- Chapter 4.6: forecast methodology (binning -> rates -> projection)
+"""
+
 from dataclasses import dataclass
 
 
@@ -16,6 +22,8 @@ class BinnedMetricsRow:
 
 def bin_metrics_rows(rows: list[dict[str, float]], *, bin_seconds: int) -> list[dict[str, float]]:
     """Aggregate window-level metrics rows into larger fixed bins."""
+    # Overlap-weighted aggregation stabilizes occupancy/speed/stagnation inputs
+    # before rate estimation and queue projection.
     if bin_seconds <= 0:
         raise ValueError("bin_seconds must be > 0")
 

@@ -63,9 +63,4 @@ In the reviewer-facing UI, the main outputs to point at are:
 ## 6. Core technical story in one line
 
 The core method is:
-
 **input video → person detection + tracking → ROI occupancy and flow estimation → short-horizon forecast → preview and report outputs**
-
-## 7. Archive note
-
-Historical evaluation, benchmark, and thesis-support material has been moved under `archive/` and is no longer part of the active final-demo path.

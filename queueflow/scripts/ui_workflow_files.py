@@ -1,5 +1,17 @@
 from __future__ import annotations
 
+"""QueueFlow workflow helpers for UI-to-backend handoff.
+
+Report linkage:
+- Chapter 3.6: data flow and artefact flow
+- Chapter 4.2: runtime YAML generation from template config
+- Chapter 4.3: upload-first workflow support
+
+Reference linkage used in report:
+- [1] Python standard library docs
+- [7] YAML specification
+"""
+
 import csv
 import re
 import uuid
@@ -61,6 +73,8 @@ def build_command(
     config_path: Path | None,
     preview_seconds: int = 10,
 ) -> list[str]:
+    # Central command factory keeps UI execution path deterministic:
+    # review(sanity/qc/preview) and run_all pipeline entry.
     key = step_key.strip().lower()
     if config_path is None:
         raise ValueError(f"config_path is required for step: {key}")
@@ -97,6 +111,7 @@ def build_command(
 
 
 def final_demo_run_readiness(uploaded_video_path: Path | str | None, active_config_path: Path | str | None) -> tuple[bool, str]:
+    # Guard rails for the report's "upload -> runtime config -> run" sequence.
     if not uploaded_video_path:
         return False, "Upload a video first."
     upload_path = Path(uploaded_video_path)
@@ -111,6 +126,7 @@ def final_demo_run_readiness(uploaded_video_path: Path | str | None, active_conf
 
 
 def resolve_final_demo_run_config(template_config: Path, active_config_path: Path | None) -> Path:
+    # Enforce runtime-generated YAML usage; template config is baseline only.
     if active_config_path is None or not active_config_path.exists():
         raise FileNotFoundError("Video setup is not ready. Please upload a video again.")
     template_resolved = template_config.resolve()
@@ -121,6 +137,7 @@ def resolve_final_demo_run_config(template_config: Path, active_config_path: Pat
 
 
 def persist_uploaded_video(repo_root: Path, *, filename: str, content: bytes) -> tuple[Path, dict[str, object]]:
+    # Save uploads under day/uuid layout to avoid collisions and improve traceability.
     safe_name = re.sub(r"[^A-Za-z0-9._-]", "_", filename.strip()) or "uploaded_video.mp4"
     ext = Path(safe_name).suffix.lower() or ".mp4"
     day_str = datetime.now().strftime("%Y%m%d")
@@ -151,6 +168,8 @@ def create_runtime_config_from_template(
     run_id: str | None = None,
     save_preview_video: bool = True,
 ) -> Path:
+    # Main Chapter 4.2 mechanism: clone template YAML, inject run-specific paths,
+    # and pin short-horizon forecast defaults used in the final demo flow.
     raw = yaml.safe_load(template_config.read_text(encoding="utf-8")) or {}
     if not isinstance(raw, dict):
         raise ValueError(f"Template config must be a YAML mapping: {template_config}")
@@ -173,6 +192,7 @@ def create_runtime_config_from_template(
 
 
 def summarize_outcomes(config_path: Path) -> dict[str, str]:
+    # Lightweight artefact summary for UI cards after pipeline completion.
     try:
         raw = yaml.safe_load(config_path.read_text(encoding="utf-8")) or {}
     except Exception:

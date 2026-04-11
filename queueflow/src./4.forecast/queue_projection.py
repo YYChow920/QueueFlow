@@ -1,5 +1,11 @@
 from __future__ import annotations
 
+"""Short-horizon queue projection model.
+
+Report linkage:
+- Chapter 4.6: queue projection from estimated inflow/outflow rates
+"""
+
 
 def project_queue(
     *,
@@ -17,6 +23,7 @@ def project_queue(
     Returns rows with {horizon_step, timestamp_start, timestamp_end, occupancy_pred}.
     Timestamps are relative offsets in seconds (caller can map to absolute times).
     """
+    # Non-negative clamp reflects physical queue-size constraints.
     if horizon_seconds <= 0:
         raise ValueError("horizon_seconds must be > 0")
     if step_seconds <= 0:
