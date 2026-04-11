@@ -18,12 +18,10 @@ import numpy as np
 import supervision as sv
 from ultralytics import YOLO
 
-
 @dataclass(frozen=True)
 class Detections:
     xyxy: np.ndarray  # shape [N,4]
     confidence: np.ndarray  # shape [N]
-
 
 @dataclass(frozen=True)
 class Track:

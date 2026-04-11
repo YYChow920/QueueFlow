@@ -563,7 +563,7 @@ def main() -> None:
     st.divider()
 
     # Streamlit auto-generates an extension hint (includes MPEG4 alias for mp4).
-    # Hide it and present a strict, explicit supported-format caption instead.
+
     st.markdown(
         """
         <style>
@@ -587,7 +587,7 @@ def main() -> None:
         accept_multiple_files=False,
         label_visibility="collapsed",
     )
-    st.caption("Supported formats: MP4, MOV, WEBM, AVI")
+    
 
     active_upload_path = _session_text("uploaded_video_path")
     if active_upload_path and not Path(active_upload_path).exists():
@@ -624,6 +624,4 @@ def main() -> None:
     if isinstance(last_run, dict):
         _render_results(last_run)
         _render_forecast(last_run)
-
-
 main()
