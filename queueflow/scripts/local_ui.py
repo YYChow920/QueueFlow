@@ -17,6 +17,7 @@ import subprocess
 import sys
 from datetime import datetime
 from pathlib import Path
+import re
 
 import streamlit as st
 import yaml
@@ -51,6 +52,52 @@ _SESSION_UPLOAD_KEYS = (
     "active_runtime_run_id",
 )
 _UPLOAD_ALLOWED_TYPES = ["mp4", "mov", "webm", "avi"]
+_README_PATH = REPO_ROOT / "README.md"
+
+
+def _section_between(text: str, start_heading: str, end_heading: str) -> str:
+    start = text.find(start_heading)
+    if start < 0:
+        return ""
+    section = text[start:]
+    end = section.find(end_heading)
+    if end >= 0:
+        section = section[:end]
+    return section.strip()
+
+
+def _readme_steps_markdown() -> str:
+    # Keep the first-page guidance synced with README so local UI and repo docs
+    # always show the same onboarding steps.
+    fallback = (
+        "1. Launch the Streamlit UI.\n"
+        "2. Upload one queue video.\n"
+        "3. Run the end-to-end pipeline.\n"
+        "4. Review preview, metrics, forecast, recommendations, and report.\n"
+        "5. Download artifacts."
+    )
+
+    if not _README_PATH.exists():
+        return fallback
+
+    try:
+        readme = _README_PATH.read_text(encoding="utf-8")
+    except Exception:
+        return fallback
+
+    numbered_steps = re.findall(r"^\d+\.\s.+$", readme, flags=re.MULTILINE)
+    quick_start = _section_between(readme, "## Quick Start", "## Main Entry Points")
+
+    chunks: list[str] = []
+    if numbered_steps:
+        chunks.append("\n".join(numbered_steps[:5]))
+    else:
+        chunks.append(fallback)
+
+    if quick_start:
+        chunks.append(quick_start)
+
+    return "\n\n".join(chunks).strip()
 
 def _run_command(cmd: list[str], cwd: Path) -> tuple[int, str]:
     # Run backend command as a subprocess so UI can surface stdout/stderr and
@@ -511,6 +558,9 @@ def _render_forecast(last_run: dict[str, object]) -> None:
 def main() -> None:
     st.set_page_config(page_title="QueueFlow Local UI", page_icon="📊", layout="wide")
     st.title("QueueFlow Final Demo")
+    st.subheader("0. README Steps")
+    st.markdown(_readme_steps_markdown())
+    st.divider()
 
     # Streamlit auto-generates an extension hint (includes MPEG4 alias for mp4).
     # Hide it and present a strict, explicit supported-format caption instead.
